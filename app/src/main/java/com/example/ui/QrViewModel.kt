@@ -326,7 +326,7 @@ class QrViewModel(application: Application) : AndroidViewModel(application) {
             val result = WebhookEngine.execute(
                 template,
                 WebhookPayloadContext(
-                    data = "QUICKQR_TEST",
+                    data = "THAMBQR_TEST",
                     format = "TEXT",
                     count = (_batchItems.value.size + 1),
                     title = batchTitle

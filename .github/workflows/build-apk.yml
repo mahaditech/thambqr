@@ -1,4 +1,4 @@
-name: Build & Release QuickQR APK
+name: Build & Release Thamb QR APK
 
 on:
   push:
@@ -63,13 +63,13 @@ jobs:
       - name: Stage APK for release
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/QuickQR-${{ steps.meta.outputs.tag }}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/ThambQR-${{ steps.meta.outputs.tag }}-debug.apk"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v6
         with:
-          name: QuickQR-${{ steps.meta.outputs.tag }}-debug-apk
-          path: dist/QuickQR-${{ steps.meta.outputs.tag }}-debug.apk
+          name: ThambQR-${{ steps.meta.outputs.tag }}-debug-apk
+          path: dist/ThambQR-${{ steps.meta.outputs.tag }}-debug.apk
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -77,11 +77,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: QuickQR ${{ steps.meta.outputs.tag }}
+          name: Thamb QR ${{ steps.meta.outputs.tag }}
           body: |
-            Automated build of **QuickQR ${{ steps.meta.outputs.tag }}**.
-            Download `QuickQR-${{ steps.meta.outputs.tag }}-debug.apk` below to install on Android (API 24+).
-          files: dist/QuickQR-${{ steps.meta.outputs.tag }}-debug.apk
+            Automated build of **Thamb QR ${{ steps.meta.outputs.tag }}**.
+            Download `ThambQR-${{ steps.meta.outputs.tag }}-debug.apk` below to install on Android (API 24+).
+          files: dist/ThambQR-${{ steps.meta.outputs.tag }}-debug.apk
           generate_release_notes: true
           make_latest: true
         env:

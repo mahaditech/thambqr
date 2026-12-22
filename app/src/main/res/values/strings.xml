@@ -43,7 +43,7 @@
     <!-- Create Screen -->
     <string name="create_title">Create QR</string>
     <string name="create_subtitle">Type anything to generate instantaneously</string>
-    <string name="create_input_hint">Enter URL, text, Wi-Fi, phone, or note…</string>
+    <string name="create_input_hint">Enter URL, text, phone, email, or note…</string>
     <string name="create_empty_preview">Start typing above to preview your QR code</string>
     <string name="create_save_history">Save to History</string>
     <string name="create_saved_toast">Saved to history</string>

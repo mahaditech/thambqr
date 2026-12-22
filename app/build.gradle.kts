@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.quickqr.mvrktn"
+    applicationId = "com.aistudio.thambqr.mvrktn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 3
-    versionName = "0.2.3"
+    versionCode = 4
+    versionName = "0.2.4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -10,7 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.qrDataStore: DataStore<Preferences> by preferencesDataStore(name = "quickqr_prefs")
+private val Context.qrDataStore: DataStore<Preferences> by preferencesDataStore(name = "thambqr_prefs")
 
 object ThemeModes {
     const val SYSTEM = "system"

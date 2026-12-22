@@ -1,4 +1,4 @@
-# Security Audit — Thamb QR v0.2.3
+# Security Audit — Thamb QR v0.2.4
 
 **Audited:** 2026-12-22  
 **Scope:** Android manifest, permissions, local database, export/share pipeline, intent handling, floating overlay service, and CI workflow.
@@ -12,7 +12,7 @@ Thamb QR uses zero third-party analytics or ad SDKs and avoids broad storage per
 | ID | Severity | Area | Finding | Status |
 | --- | --- | --- | --- | --- |
 | QQR-01 | Medium | `HistoryExporter.kt` | CSV exports quoted commas/newlines but did not neutralize leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`), allowing spreadsheet formula injection from malicious QR payloads. | **Fixed** — prefix formula-leading values with `'` before RFC-4180 quoting. |
-| QQR-02 | Medium | `AndroidManifest.xml`, `backup_rules.xml`, `data_extraction_rules.xml` | `android:allowBackup="true"` with template rules allowed automatic cloud/device backup of scanned QR history (which can include Wi-Fi credentials, tokens, or private links). | **Fixed** — set `android:allowBackup="false"` and explicitly excluded `quickqr_database.db` and `datastore`. |
+| QQR-02 | Medium | `AndroidManifest.xml`, `backup_rules.xml`, `data_extraction_rules.xml` | `android:allowBackup="true"` with template rules allowed automatic cloud/device backup of scanned QR history (which can include Wi-Fi credentials, tokens, or private links). | **Fixed** — set `android:allowBackup="false"` and explicitly excluded `thambqr_database.db` and `datastore`. |
 | QQR-03 | Low | `QrSystemActions.kt` | `http`/`https` `ACTION_VIEW` intents lacked `CATEGORY_BROWSABLE`, and exported PNGs in `cacheDir/qr_exports/` were not pruned after sharing. | **Fixed** — added `Intent.CATEGORY_BROWSABLE` for web URLs and 24-hour cache cleanup for `qr_exports/`. |
 
 ## Verified Controls

@@ -76,7 +76,7 @@ object QrSystemActions {
             dir.listFiles()?.forEach { old ->
                 if (System.currentTimeMillis() - old.lastModified() > 86_400_000L) old.delete()
             }
-            val outFile = File(dir, "quickqr_${System.currentTimeMillis()}.png")
+            val outFile = File(dir, "thambqr_${System.currentTimeMillis()}.png")
             FileOutputStream(outFile).use { stream ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
             }

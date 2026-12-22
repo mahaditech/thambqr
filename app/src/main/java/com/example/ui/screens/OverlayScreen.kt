@@ -465,7 +465,7 @@ fun OverlayScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("about_quickqr_card")
+                    .testTag("about_thambqr_card")
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),

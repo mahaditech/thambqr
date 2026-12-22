@@ -671,7 +671,7 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        private const val CHANNEL_ID = "quickqr_overlay_channel"
+        private const val CHANNEL_ID = "thambqr_overlay_channel"
         private const val NOTIF_ID = 4401
 
         const val ACTION_START_BUBBLE = "com.example.overlay.ACTION_START_BUBBLE"

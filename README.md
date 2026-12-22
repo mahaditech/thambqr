@@ -9,7 +9,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-0.2.3-0B4A97?style=flat-square" alt="Version 0.2.3" />
+    <img src="https://img.shields.io/badge/version-0.2.4-0B4A97?style=flat-square" alt="Version 0.2.4" />
     <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9337)-1B66C9?style=flat-square" alt="Android 7.0+" />
     <img src="https://img.shields.io/badge/license-MIT-0D9488?style=flat-square" alt="MIT License" />
   </p>
@@ -26,7 +26,7 @@
 ---
 
 **Author:** [Mahadi Hassan](https://github.com/mahaditech)  
-**Package:** `com.aistudio.quickqr.mvrktn`
+**Package:** `com.aistudio.thambqr.mvrktn`
 
 ## Features
 
@@ -96,7 +96,7 @@ curl -X POST \
 
 ## Download APK
 
-Pre-built APKs are published automatically to **[Releases](../../releases)** via GitHub Actions on pushes to `main`/`master` or `v*` tags. You can also download builds from **Actions → Build & Release QuickQR APK → Artifacts**.
+Pre-built APKs are published automatically to **[Releases](../../releases)** via GitHub Actions on pushes to `main`/`master` or `v*` tags. You can also download builds from **Actions → Build & Release Thamb QR APK → Artifacts**.
 
 ## Build Locally
 
