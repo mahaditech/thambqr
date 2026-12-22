@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="quickqr_database.db" />
+    <exclude domain="database" path="quickqr_database.db-wal" />
+    <exclude domain="database" path="quickqr_database.db-shm" />
+    <exclude domain="file" path="datastore" />
+</full-backup-content>

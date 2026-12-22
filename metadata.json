@@ -1,0 +1,6 @@
+{
+  "name": "Thamb QR",
+  "description": "Simple QR generator and scanner with flash, auto-clipboard, history export, and floating overlay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
