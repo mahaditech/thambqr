@@ -101,12 +101,18 @@ fun OverlayScreen(
             } else true
         )
     }
+    var hasStoragePermission by remember {
+        mutableStateOf(QrSystemActions.hasGallerySavePermission(context))
+    }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasCameraPermission = it
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasNotifPermission = it
+    }
+    val storageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasStoragePermission = it
     }
 
     // Re-check overlay permission when returning from Android Settings screen
@@ -117,6 +123,7 @@ fun OverlayScreen(
                 hasCameraPermission = ContextCompat.checkSelfPermission(
                     context, Manifest.permission.CAMERA
                 ) == PackageManager.PERMISSION_GRANTED
+                hasStoragePermission = QrSystemActions.hasGallerySavePermission(context)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     hasNotifPermission = ContextCompat.checkSelfPermission(
                         context, Manifest.permission.POST_NOTIFICATIONS
@@ -271,7 +278,7 @@ fun OverlayScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        val allGranted = hasOverlayPermission && hasCameraPermission && hasNotifPermission
+                        val allGranted = hasOverlayPermission && hasCameraPermission && hasNotifPermission && hasStoragePermission
                         Surface(
                             color = if (allGranted) {
                                 SuccessGreen.copy(alpha = 0.14f)
@@ -334,6 +341,25 @@ fun OverlayScreen(
                             testTag = "perm_notif_button"
                         )
                     }
+
+                    PermissionRow(
+                        iconRes = R.drawable.ic_download,
+                        title = stringResource(R.string.overlay_storage_title),
+                        description = stringResource(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                R.string.overlay_storage_desc_modern
+                            } else {
+                                R.string.overlay_storage_desc_legacy
+                            }
+                        ),
+                        granted = hasStoragePermission,
+                        onGrant = {
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                                storageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            }
+                        },
+                        testTag = "perm_storage_button"
+                    )
 
                     OutlinedButton(
                         onClick = {

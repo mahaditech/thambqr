@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.os.Build
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +68,11 @@ import com.example.ui.HistoryFilter
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.HistoryExportFormat
 import com.example.util.HistoryExporter
+import com.example.util.QrCodeEngine
 import com.example.util.QrSystemActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,11 +89,32 @@ fun HistoryScreen(
     onShowQrOverlay: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val authorName = stringResource(R.string.app_author_name)
     val appVersion = BuildConfig.VERSION_NAME
 
     var showClearDialog by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var pendingQrImageBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    val saveQrImageLegacyLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        val bmp = pendingQrImageBitmap
+        pendingQrImageBitmap = null
+        if (uri != null && bmp != null) {
+            coroutineScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    QrSystemActions.writeBitmapToUri(context, uri, bmp)
+                }
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.qr_image_saved else R.string.qr_image_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     val saveCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -283,6 +311,32 @@ fun HistoryScreen(
                         HistoryEntryCard(
                             entry = entry,
                             onCopy = { QrSystemActions.copyToClipboard(context, entry.content) },
+                            onSaveImage = {
+                                coroutineScope.launch {
+                                    val labeled = withContext(Dispatchers.Default) {
+                                        QrCodeEngine.generateLabeledQrBitmap(entry.content)
+                                    }
+                                    if (labeled == null) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.qr_image_save_failed),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                        val ok = QrSystemActions.saveQrImageToGallery(context, labeled, entry.content)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(if (ok) R.string.qr_image_saved else R.string.qr_image_save_failed),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        pendingQrImageBitmap = labeled
+                                        saveQrImageLegacyLauncher.launch(
+                                            QrSystemActions.suggestedQrImageFileName(entry.content)
+                                        )
+                                    }
+                                }
+                            },
                             onOpen = { QrSystemActions.openPayload(context, entry.content) },
                             onShowOverlay = { onShowQrOverlay(entry.content) },
                             onTogglePin = { onTogglePin(entry) },
@@ -493,6 +547,7 @@ fun HistoryScreen(
 private fun HistoryEntryCard(
     entry: QrEntryEntity,
     onCopy: () -> Unit,
+    onSaveImage: () -> Unit,
     onOpen: () -> Unit,
     onShowOverlay: () -> Unit,
     onTogglePin: () -> Unit,
@@ -602,10 +657,17 @@ private fun HistoryEntryCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val caption = remember(entry.content) { QrCodeEngine.buildQrCaption(entry.content) }
+            val displayText = if (caption.secondary != null) {
+                "${caption.primary}\n${caption.secondary}"
+            } else {
+                entry.content
+            }
             Text(
-                text = entry.content,
-                fontFamily = JetBrainsMonoFontFamily,
+                text = displayText,
+                fontFamily = if (caption.secondary != null) null else JetBrainsMonoFontFamily,
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (caption.secondary != null) FontWeight.Medium else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -626,6 +688,12 @@ private fun HistoryEntryCard(
                 Row {
                     IconButton(onClick = onCopy) {
                         Icon(painter = painterResource(R.drawable.ic_content_copy), contentDescription = stringResource(R.string.action_copy), modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(
+                        onClick = onSaveImage,
+                        modifier = Modifier.testTag("history_save_qr_image_${entry.id}")
+                    ) {
+                        Icon(painter = painterResource(R.drawable.ic_download), contentDescription = stringResource(R.string.action_save_qr_image), modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = onShowOverlay) {
                         Icon(painter = painterResource(R.drawable.ic_layers), contentDescription = stringResource(R.string.action_show_overlay), modifier = Modifier.size(20.dp))

@@ -35,6 +35,11 @@
     <string name="action_scan_again">Scan Again</string>
     <string name="action_close">Close</string>
     <string name="action_save">Save</string>
+    <string name="action_save_image">Save Image</string>
+    <string name="action_save_as_image">Save as Image</string>
+    <string name="action_save_qr_image">Save QR image</string>
+    <string name="qr_image_saved">Saved QR image to Pictures/Thamb QR</string>
+    <string name="qr_image_save_failed">Could not save QR image</string>
     <string name="action_paste">Paste</string>
     <string name="action_clear">Clear</string>
     <string name="action_delete">Delete</string>
@@ -104,6 +109,10 @@
     <string name="overlay_scan_title">Scan QR</string>
     <string name="overlay_scan_hint">Point at a QR code to read &amp; copy</string>
     <string name="overlay_camera_needed_toast">Allow Camera permission in Thamb QR to scan</string>
+    <string name="overlay_storage_needed_toast">Allow storage permission in Thamb QR to save images</string>
+    <string name="overlay_storage_title">Save QR images</string>
+    <string name="overlay_storage_desc_legacy">Required on Android 7–9 to save QR images from the overlay to Pictures/Thamb QR.</string>
+    <string name="overlay_storage_desc_modern">Automatic on Android 10+ — no storage permission needed.</string>
     <string name="overlay_permission_needed_toast">Allow "Display over other apps" first</string>
 
     <!-- About & Metadata -->

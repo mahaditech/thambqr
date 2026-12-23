@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.camera.view.PreviewView
 import com.example.R
 import com.example.util.QrCodeEngine
@@ -259,6 +260,7 @@ internal object OverlayViewFactory {
         onBackToMenu: () -> Unit,
         onShowLargeQr: (String) -> Unit,
         onSaveToHistory: (String) -> Unit,
+        onSaveAsImage: (String) -> Unit,
         onDismiss: () -> Unit
     ): Pair<View, EditText> {
         val root = FrameLayout(context).apply {
@@ -408,13 +410,65 @@ internal object OverlayViewFactory {
             }
         })
 
-        // Primary bottom action buttons
-        val bottomRow = LinearLayout(context).apply {
+        // Action row 1: Save to History & Save as Image
+        val saveActionRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = OverlayTheme.dp(context, 8)
+            }
+        }
+        val saveBtn = createPillTextButton(
+            context,
+            context.getString(R.string.action_save),
+            OverlayTheme.TEAL_BRIGHT,
+            OverlayTheme.TEAL_DARK
+        ) {
+            val text = editText.text?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                onSaveToHistory(text)
+                Toast.makeText(context, context.getString(R.string.create_saved_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+        val saveImageBtn = createPillTextButton(
+            context,
+            context.getString(R.string.action_save_as_image),
+            OverlayTheme.TEXT_PRIMARY,
+            OverlayTheme.CARD_DARK
+        ) {
+            val text = editText.text?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                onSaveAsImage(text)
+            }
+        }
+        saveActionRow.addView(saveBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 0.9f).apply {
+            marginEnd = OverlayTheme.dp(context, 8)
+        })
+        saveActionRow.addView(saveImageBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1.3f))
+        card.addView(saveActionRow)
+
+        // Action row 2: Copy & Full Screen Overlay
+        val bottomActionRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
+        }
+        val copyBtn = createPillTextButton(
+            context,
+            context.getString(R.string.action_copy),
+            OverlayTheme.TEXT_PRIMARY,
+            OverlayTheme.CARD_DARK
+        ) {
+            val text = editText.text?.toString()?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                QrSystemActions.copyToClipboard(context, text)
+            } else {
+                onBackToMenu()
+            }
         }
         val showBtn = createPillTextButton(
             context,
@@ -428,24 +482,11 @@ internal object OverlayViewFactory {
                 onShowLargeQr(text)
             }
         }
-        val backBtn = createPillTextButton(
-            context,
-            context.getString(R.string.action_copy),
-            OverlayTheme.TEAL_BRIGHT,
-            OverlayTheme.CARD_DARK
-        ) {
-            val text = editText.text?.toString()?.trim().orEmpty()
-            if (text.isNotEmpty()) {
-                QrSystemActions.copyToClipboard(context, text)
-            } else {
-                onBackToMenu()
-            }
-        }
-        bottomRow.addView(showBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1.4f).apply {
+        bottomActionRow.addView(copyBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 0.85f).apply {
             marginEnd = OverlayTheme.dp(context, 8)
         })
-        bottomRow.addView(backBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1f))
-        card.addView(bottomRow)
+        bottomActionRow.addView(showBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1.45f))
+        card.addView(bottomActionRow)
 
         val width = OverlayTheme.dp(context, 340).coerceAtMost(context.resources.displayMetrics.widthPixels - OverlayTheme.dp(context, 24))
         val cardParams = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
@@ -457,6 +498,7 @@ internal object OverlayViewFactory {
         context: Context,
         qrContent: String,
         onEditClick: () -> Unit,
+        onSaveAsImage: (String) -> Unit,
         onDoneClick: () -> Unit
     ): View {
         val root = FrameLayout(context).apply {
@@ -499,11 +541,17 @@ internal object OverlayViewFactory {
         }
         card.addView(qrImage)
 
+        val caption = QrCodeEngine.buildQrCaption(qrContent)
+        val displayCaption = if (caption.secondary != null) {
+            "${caption.primary}\n${caption.secondary}"
+        } else {
+            caption.primary
+        }
         val payloadLabel = TextView(context).apply {
-            text = qrContent
+            text = displayCaption
             setTextColor(0xFF0F172A.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (caption.secondary != null) 14f else 13f)
+            typeface = if (caption.secondary != null) Typeface.DEFAULT_BOLD else Typeface.MONOSPACE
             gravity = Gravity.CENTER
             maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
@@ -529,8 +577,9 @@ internal object OverlayViewFactory {
             QrSystemActions.copyToClipboard(context, qrContent)
         }
         val shareBtn = createPillTextButton(context, context.getString(R.string.action_share), Color.WHITE, OverlayTheme.TEAL_PRIMARY) {
-            if (bitmap != null) {
-                QrSystemActions.shareQrBitmap(context, bitmap, qrContent)
+            val labeled = QrCodeEngine.generateLabeledQrBitmap(qrContent) ?: bitmap
+            if (labeled != null) {
+                QrSystemActions.shareQrBitmap(context, labeled, qrContent)
             } else {
                 QrSystemActions.shareText(context, qrContent)
             }
@@ -540,10 +589,22 @@ internal object OverlayViewFactory {
         buttons.addView(shareBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1.1f))
         card.addView(buttons)
 
+        val footerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = OverlayTheme.dp(context, 10)
+            }
+        }
+        val saveImgBtn = createPillTextButton(context, context.getString(R.string.action_save_as_image), 0xFF0F172A.toInt(), 0xFFE2F2EF.toInt()) {
+            onSaveAsImage(qrContent)
+        }
         val doneBtn = createPillTextButton(context, context.getString(R.string.action_close), OverlayTheme.TEXT_PRIMARY, OverlayTheme.SURFACE_DARK, onDoneClick)
-        card.addView(doneBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, OverlayTheme.dp(context, 48)).apply {
-            topMargin = OverlayTheme.dp(context, 10)
-        })
+        footerRow.addView(saveImgBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 1.35f).apply { marginEnd = OverlayTheme.dp(context, 6) })
+        footerRow.addView(doneBtn, LinearLayout.LayoutParams(0, OverlayTheme.dp(context, 48), 0.9f))
+        card.addView(footerRow)
 
         val cardWidth = OverlayTheme.dp(context, 336).coerceAtMost(context.resources.displayMetrics.widthPixels - OverlayTheme.dp(context, 32))
         root.addView(card, FrameLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -768,11 +829,17 @@ internal object OverlayViewFactory {
             card.addView(copiedBadge)
         }
 
+        val scanCaption = QrCodeEngine.buildQrCaption(content)
+        val scanDisplay = if (scanCaption.secondary != null) {
+            "${scanCaption.primary}\n${scanCaption.secondary}"
+        } else {
+            content
+        }
         val payloadBox = TextView(context).apply {
-            text = content
+            text = scanDisplay
             setTextColor(OverlayTheme.TEXT_PRIMARY)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.MONOSPACE
+            typeface = if (scanCaption.secondary != null) Typeface.DEFAULT_BOLD else Typeface.MONOSPACE
             maxLines = 5
             ellipsize = TextUtils.TruncateAt.END
             background = OverlayTheme.roundedBg(OverlayTheme.CARD_DARK, 14, context, OverlayTheme.STROKE_SUBTLE, 1)

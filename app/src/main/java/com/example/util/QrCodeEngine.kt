@@ -1,7 +1,14 @@
 package com.example.util
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.util.Patterns
 import androidx.camera.core.ImageProxy
 import com.google.zxing.BarcodeFormat
@@ -77,6 +84,110 @@ object QrCodeEngine {
                 setPixels(pixels, 0, width, 0, 0, width, height)
             }
         }.getOrNull()
+    }
+
+    data class QrCaption(
+        val primary: String,
+        val secondary: String? = null
+    )
+
+    fun buildQrCaption(raw: String): QrCaption {
+        val trimmed = raw.trim()
+        val contact = parseContactPayload(trimmed)
+        if (contact != null) {
+            return when {
+                contact.name.isNotBlank() && contact.phone.isNotBlank() ->
+                    QrCaption(primary = contact.name.trim(), secondary = contact.phone.trim())
+                contact.phone.isNotBlank() ->
+                    QrCaption(primary = contact.phone.trim())
+                else ->
+                    QrCaption(primary = contact.name.trim())
+            }
+        }
+        val cleanText = trimmed.replace(Regex("\\s+"), " ")
+        return QrCaption(primary = cleanText)
+    }
+
+    fun generateLabeledQrBitmap(
+        content: String,
+        qrSizePx: Int = 840
+    ): Bitmap? {
+        val trimmed = content.trim()
+        if (trimmed.isEmpty() || qrSizePx <= 0) return null
+        val qrBitmap = generateQrBitmap(trimmed, sizePx = qrSizePx, margin = 2) ?: return null
+        val caption = buildQrCaption(trimmed)
+        val isContact = parseContactPayload(trimmed) != null
+
+        val sidePad = (qrSizePx * 0.08f).toInt()
+        val topPad = sidePad
+        val gapAfterQr = (qrSizePx * 0.045f).toInt()
+        val bottomPad = (qrSizePx * 0.075f).toInt()
+        val canvasWidth = qrSizePx + sidePad * 2
+        val textMaxWidth = (canvasWidth - sidePad * 2).coerceAtLeast(100)
+
+        val primaryPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = if (isContact) qrSizePx * 0.056f else qrSizePx * 0.042f
+            typeface = if (isContact) {
+                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            } else {
+                Typeface.MONOSPACE
+            }
+        }
+
+        val secondaryPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(51, 65, 85)
+            textSize = qrSizePx * 0.046f
+            typeface = Typeface.MONOSPACE
+        }
+
+        val primaryLayout = StaticLayout.Builder
+            .obtain(caption.primary, 0, caption.primary.length, primaryPaint, textMaxWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setMaxLines(if (isContact) 2 else 3)
+            .setIncludePad(false)
+            .build()
+
+        val secondaryLayout = caption.secondary?.takeIf { it.isNotBlank() }?.let { sec ->
+            StaticLayout.Builder
+                .obtain(sec, 0, sec.length, secondaryPaint, textMaxWidth)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .setMaxLines(2)
+                .setIncludePad(false)
+                .build()
+        }
+
+        val lineGap = if (secondaryLayout != null) (qrSizePx * 0.018f).toInt() else 0
+        val captionHeight = primaryLayout.height + lineGap + (secondaryLayout?.height ?: 0)
+        val canvasHeight = topPad + qrSizePx + gapAfterQr + captionHeight + bottomPad
+
+        val out = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.WHITE)
+
+        // Subtle crisp divider between QR and caption
+        canvas.drawBitmap(qrBitmap, sidePad.toFloat(), topPad.toFloat(), null)
+        qrBitmap.recycle()
+
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(226, 232, 240)
+            strokeWidth = 2f
+        }
+        val dividerY = (topPad + qrSizePx + gapAfterQr / 2f)
+        canvas.drawLine(sidePad.toFloat(), dividerY, (canvasWidth - sidePad).toFloat(), dividerY, dividerPaint)
+
+        canvas.save()
+        canvas.translate(sidePad.toFloat(), (topPad + qrSizePx + gapAfterQr).toFloat())
+        primaryLayout.draw(canvas)
+        if (secondaryLayout != null) {
+            canvas.translate(0f, (primaryLayout.height + lineGap).toFloat())
+            secondaryLayout.draw(canvas)
+        }
+        canvas.restore()
+
+        return out
     }
 
     fun decodeImageProxy(imageProxy: ImageProxy): String? {

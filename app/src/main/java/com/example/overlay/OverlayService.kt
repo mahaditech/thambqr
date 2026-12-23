@@ -601,6 +601,9 @@ class OverlayService : Service() {
                     repository.recordCreated(qrText)
                 }
             },
+            onSaveAsImage = { qrText ->
+                saveQrImageFromOverlay(qrText)
+            },
             onDismiss = {
                 lastDraftText = editTextRef?.text?.toString().orEmpty()
                 editTextRef?.let { hideKeyboard(it) }
@@ -620,6 +623,38 @@ class OverlayService : Service() {
         }
     }
 
+    private fun saveQrImageFromOverlay(qrText: String) {
+        val trimmed = qrText.trim()
+        if (trimmed.isEmpty()) return
+        if (!QrSystemActions.hasGallerySavePermission(this)) {
+            Toast.makeText(
+                this,
+                getString(R.string.overlay_storage_needed_toast),
+                Toast.LENGTH_LONG
+            ).show()
+            showBubble()
+            launchMainActivity(MainActivity.DEST_HOME)
+            return
+        }
+        serviceScope.launch {
+            val labeled = withContext(Dispatchers.Default) {
+                QrCodeEngine.generateLabeledQrBitmap(trimmed)
+            }
+            val saved = if (labeled != null) {
+                QrSystemActions.saveQrImageToGallery(this@OverlayService, labeled, trimmed)
+            } else {
+                false
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    this@OverlayService,
+                    getString(if (saved) R.string.qr_image_saved else R.string.qr_image_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     private fun showLargeQr(qrContent: String) {
         removeCurrentView()
         val params = WindowManager.LayoutParams(
@@ -633,6 +668,7 @@ class OverlayService : Service() {
             context = this,
             qrContent = qrContent,
             onEditClick = { showCreateGenerator(qrContent) },
+            onSaveAsImage = { saveQrImageFromOverlay(it) },
             onDoneClick = { showBubble() }
         )
         if (runCatching { windowManager.addView(view, params) }.isSuccess) {

@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -39,8 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
@@ -54,8 +60,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.QrCodeEngine
 import com.example.util.QrSystemActions
 import kotlinx.coroutines.Dispatchers
@@ -77,10 +85,31 @@ fun CreateScreen(
     onOpenOverlayTextbox: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var isContactMode by rememberSaveable { mutableStateOf(draftText.trim().lowercase().startsWith("begin:vcard")) }
     var contactName by rememberSaveable { mutableStateOf("") }
     var contactPhone by rememberSaveable { mutableStateOf("") }
+    var pendingSaveBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val trimmed = draftText.trim()
+
+    val saveImageLegacyLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        val bmp = pendingSaveBitmap
+        pendingSaveBitmap = null
+        if (uri != null && bmp != null) {
+            coroutineScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    QrSystemActions.writeBitmapToUri(context, uri, bmp)
+                }
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.qr_image_saved else R.string.qr_image_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     val templates = listOf(
         QrTemplate(R.string.template_url, R.drawable.ic_link, "https://"),
@@ -352,7 +381,34 @@ fun CreateScreen(
                     }
 
                     if (trimmed.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        val caption = remember(trimmed) { QrCodeEngine.buildQrCaption(trimmed) }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = caption.primary,
+                            style = if (caption.secondary != null) {
+                                MaterialTheme.typography.titleMedium
+                            } else {
+                                MaterialTheme.typography.bodySmall
+                            },
+                            fontFamily = if (caption.secondary != null) null else JetBrainsMonoFontFamily,
+                            fontWeight = if (caption.secondary != null) FontWeight.SemiBold else FontWeight.Normal,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        if (!caption.secondary.isNullOrBlank()) {
+                            Text(
+                                text = caption.secondary,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             shape = RoundedCornerShape(50)
@@ -415,8 +471,49 @@ fun CreateScreen(
                 ) {
                     Icon(painter = painterResource(R.drawable.ic_bookmark_add), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_save))
+                    Text(stringResource(R.string.action_save), maxLines = 1)
                 }
+                FilledTonalButton(
+                    onClick = {
+                        if (trimmed.isNotEmpty()) {
+                            coroutineScope.launch {
+                                val labeled = withContext(Dispatchers.Default) {
+                                    QrCodeEngine.generateLabeledQrBitmap(trimmed)
+                                }
+                                if (labeled == null) {
+                                    Toast.makeText(context, context.getString(R.string.qr_image_save_failed), Toast.LENGTH_SHORT).show()
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val ok = QrSystemActions.saveQrImageToGallery(context, labeled, trimmed)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(if (ok) R.string.qr_image_saved else R.string.qr_image_save_failed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    pendingSaveBitmap = labeled
+                                    saveImageLegacyLauncher.launch(QrSystemActions.suggestedQrImageFileName(trimmed))
+                                }
+                            }
+                        }
+                    },
+                    enabled = trimmed.isNotEmpty(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("create_save_image_button")
+                ) {
+                    Icon(painter = painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.action_save_image), maxLines = 1)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedButton(
                     onClick = { QrSystemActions.copyToClipboard(context, trimmed) },
                     enabled = trimmed.isNotEmpty(),
@@ -427,15 +524,19 @@ fun CreateScreen(
                 ) {
                     Icon(painter = painterResource(R.drawable.ic_content_copy), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_copy))
+                    Text(stringResource(R.string.action_copy), maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = {
-                        val bmp = qrBitmap
-                        if (bmp != null) {
-                            QrSystemActions.shareQrBitmap(context, bmp, trimmed)
-                        } else {
-                            QrSystemActions.shareText(context, trimmed)
+                        coroutineScope.launch {
+                            val labeled = withContext(Dispatchers.Default) {
+                                QrCodeEngine.generateLabeledQrBitmap(trimmed)
+                            } ?: qrBitmap
+                            if (labeled != null) {
+                                QrSystemActions.shareQrBitmap(context, labeled, trimmed)
+                            } else {
+                                QrSystemActions.shareText(context, trimmed)
+                            }
                         }
                     },
                     enabled = trimmed.isNotEmpty(),
@@ -446,7 +547,7 @@ fun CreateScreen(
                 ) {
                     Icon(painter = painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_share))
+                    Text(stringResource(R.string.action_share), maxLines = 1)
                 }
             }
 
